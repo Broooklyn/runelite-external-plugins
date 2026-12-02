@@ -5,14 +5,20 @@ import com.google.inject.testing.fieldbinder.Bind;
 import com.google.inject.testing.fieldbinder.BoundFieldModule;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.AmbientSoundEffect;
 import net.runelite.api.Client;
+import net.runelite.api.Deque;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.Player;
+import net.runelite.api.WorldView;
+import net.runelite.api.events.AmbientSoundEffectCreated;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.events.ConfigChanged;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -401,6 +407,54 @@ public class AnnoyanceMuteTests
 		configChanged();
 		assertTrue(plugin.shouldMute(353, SoundEffectType.EITHER, null));
 		assertFalse(plugin.shouldMute(354, SoundEffectType.EITHER, null));
+	}
+
+	@Test
+	public void creatingAMutedAmbientSoundKeepsTheOtherAmbientSounds()
+	{
+		when(config.muteHousePortal()).thenReturn(true);
+		ConfigChanged configChanged = new ConfigChanged();
+		configChanged.setGroup("annoyancemute");
+		configChanged.setKey("annoyancemute");
+		plugin.onConfigChanged(configChanged);
+
+		List<AmbientSoundEffect> effects = new ArrayList<>();
+		Deque<AmbientSoundEffect> deque = new Deque<AmbientSoundEffect>()
+		{
+			@Override
+			public void addLast(AmbientSoundEffect effect)
+			{
+				effects.add(effect);
+			}
+
+			@Override
+			public void clear()
+			{
+				effects.clear();
+			}
+
+			@Override
+			public Iterator<AmbientSoundEffect> iterator()
+			{
+				return effects.iterator();
+			}
+		};
+		WorldView worldView = mock(WorldView.class);
+		when(worldView.isTopLevel()).thenReturn(true);
+		when(worldView.getAmbientSoundEffects()).thenReturn(deque);
+
+		// in a house the ornate pool fountain is created before the portal
+		AmbientSoundEffect fountain = mock(AmbientSoundEffect.class);
+		when(fountain.getSoundEffectId()).thenReturn(SoundEffectID.WATER_6);
+		AmbientSoundEffect portal = mock(AmbientSoundEffect.class);
+		when(portal.getSoundEffectId()).thenReturn(SoundEffectID.HOUSE_PORTAL);
+
+		deque.addLast(fountain);
+		plugin.onAmbientSoundEffectCreated(new AmbientSoundEffectCreated(worldView, fountain));
+		deque.addLast(portal);
+		plugin.onAmbientSoundEffectCreated(new AmbientSoundEffectCreated(worldView, portal));
+
+		assertEquals(Arrays.asList(fountain), effects);
 	}
 
 	@Test
