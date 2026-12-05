@@ -82,12 +82,14 @@ public final class SoundEffectID
 	protected final static int IMP_MELEE_THRALL_ATTACK_2 = net.runelite.api.gameval.SoundEffectID.L6_IMP_MELEE_ATTACK_AXE_WHOOSH_01;
 	protected final static int IMP_MELEE_THRALL_ATTACK_3 = net.runelite.api.gameval.SoundEffectID.L6_IMP_MELEE_ATTACK_JUMP_01;
 
-	// Ice Spells
-	protected final static int ICE_BARRAGE_CAST = net.runelite.api.gameval.SoundEffectID.ICE_BARRAGE_IMPACT;
-	protected final static int ICE_BLITZ_CAST = net.runelite.api.gameval.SoundEffectID.ICE_BLITZ_IMPACT;
-	protected final static int ICE_BURST_CAST = net.runelite.api.gameval.SoundEffectID.ICE_BURST_IMPACT;
-	protected final static int ICE_SPELL_LAND = net.runelite.api.gameval.SoundEffectID.ICE_CAST;
-	protected final static int ICE_RUSH_CAST = net.runelite.api.gameval.SoundEffectID.ICE_RUSH_IMPACT;
+	// Ice Spells Impact
+	protected final static int ICE_BARRAGE_LAND = net.runelite.api.gameval.SoundEffectID.ICE_BARRAGE_IMPACT;
+	protected final static int ICE_BLITZ_LAND = net.runelite.api.gameval.SoundEffectID.ICE_BLITZ_IMPACT;
+	protected final static int ICE_BURST_LAND = net.runelite.api.gameval.SoundEffectID.ICE_BURST_IMPACT;
+	protected final static int ICE_RUSH_LAND = net.runelite.api.gameval.SoundEffectID.ICE_RUSH_IMPACT;
+
+	//Ice Spells Cast
+	protected final static int ICE_SPELL_CAST = net.runelite.api.gameval.SoundEffectID.ICE_CAST;
 
 	// Sire
 	protected final static int SIRE_SPAWNS = net.runelite.api.gameval.SoundEffectID.FOURFACE_ATTACK;

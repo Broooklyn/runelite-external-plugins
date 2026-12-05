@@ -600,8 +600,12 @@ public class AnnoyanceMutePlugin extends Plugin
 		}
 		if (config.muteIceSpells())
 		{
-			addGeneric(SoundEffectID.ICE_BARRAGE_CAST, SoundEffectID.ICE_BLITZ_CAST, SoundEffectID.ICE_BURST_CAST,
-				SoundEffectID.ICE_SPELL_LAND, SoundEffectID.ICE_RUSH_CAST);
+			addGeneric(SoundEffectID.ICE_BARRAGE_LAND, SoundEffectID.ICE_BLITZ_LAND,
+					SoundEffectID.ICE_BURST_LAND, SoundEffectID.ICE_RUSH_LAND);
+		}
+		if (config.muteIceSpellsCast())
+		{
+			addGeneric(SoundEffectID.ICE_SPELL_CAST);
 		}
 		if (config.muteThralls())
 		{
