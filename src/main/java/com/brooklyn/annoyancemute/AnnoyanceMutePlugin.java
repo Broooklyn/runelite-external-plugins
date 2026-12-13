@@ -598,10 +598,14 @@ public class AnnoyanceMutePlugin extends Plugin
 		{
 			addGeneric(SoundEffectID.CANNON_SPIN, SoundEffectID.SHATTERED_CANNON_SPIN);
 		}
-		if (config.muteIceSpells())
+		if (config.muteIceSpellsImpact())
 		{
-			addGeneric(SoundEffectID.ICE_BARRAGE_CAST, SoundEffectID.ICE_BLITZ_CAST, SoundEffectID.ICE_BURST_CAST,
-				SoundEffectID.ICE_SPELL_LAND, SoundEffectID.ICE_RUSH_CAST);
+			addGeneric(SoundEffectID.ICE_BARRAGE_LAND, SoundEffectID.ICE_BLITZ_LAND,
+					SoundEffectID.ICE_BURST_LAND, SoundEffectID.ICE_RUSH_LAND);
+		}
+		if (config.muteIceSpellsCast())
+		{
+			addGeneric(SoundEffectID.ICE_SPELL_CAST);
 		}
 		if (config.muteThralls())
 		{
@@ -1290,6 +1294,7 @@ public class AnnoyanceMutePlugin extends Plugin
 		migrateMuteAll("muteWoodcutting", "muteWoodcuttingMode");
 		migrateMuteAll("muteFishing", "muteFishingMode");
 		migrateMuteAll("muteFletching", "muteFletchingMode");
+		migrateSplit("muteIceSpells", "muteIceSpellsImpact", "muteIceSpellsCast");
 	}
 
 	// Teleport used to be two checkboxes, "Teleport" and "Teleport (only others)", it is now a single Off / Only Others / All option
@@ -1377,6 +1382,23 @@ public class AnnoyanceMutePlugin extends Plugin
 
 		configManager.unsetConfiguration(CONFIG_GROUP, oldKey);
 
+	}
+
+	// One setting was split into several, each muting part of what the old one muted. Each new setting takes the
+	// old value, or keeps its default if the old one was never changed
+	private void migrateSplit(String oldKey, String... newKeys)
+	{
+		String value = configManager.getConfiguration(CONFIG_GROUP, oldKey);
+		if (value == null)
+		{
+			return;
+		}
+
+		for (String newKey : newKeys)
+		{
+			configManager.setConfiguration(CONFIG_GROUP, newKey, value);
+		}
+		configManager.unsetConfiguration(CONFIG_GROUP, oldKey);
 	}
 
 	private void migrateRegionalAmbientSounds()
