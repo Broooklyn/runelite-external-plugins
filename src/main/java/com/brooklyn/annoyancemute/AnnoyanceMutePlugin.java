@@ -52,7 +52,6 @@ import net.runelite.api.AmbientSoundComposition;
 import net.runelite.api.Client;
 import net.runelite.api.Deque;
 import net.runelite.api.GameState;
-import net.runelite.api.MidiRequest;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.Player;
@@ -64,13 +63,15 @@ import net.runelite.api.events.AmbientSoundEffectCreated;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.gameval.AmbientSoundID;
 import net.runelite.api.gameval.AnimationID;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.events.AreaSoundEffectPlayed;
-import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.SoundEffectPlayed;
+import net.runelite.api.events.WidgetClosed;
+import net.runelite.api.events.WidgetLoaded;
 import static net.runelite.api.gameval.AnimationID.DREAM_PLAYER_HUMIDIFY_SPELL;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -187,25 +188,8 @@ public class AnnoyanceMutePlugin extends Plugin
 
 	int currentPlayerRegionId = -1;
 
-	// Jingle (midi archive) ids that play when entering a player owned house, one per house style.
-	// There are no gamevals for jingles
-	private static final Set<Integer> POH_ENTRANCE_JINGLES = ImmutableSet.of(
-		16,  // Tropical Wood
-		18,  // Whitewashed Stone
-		19,  // Fremennik-Style Wood
-		20,  // Basic Wood, Twisted theme
-		21,  // Basic Stone
-		22,  // Fancy Stone
-		112, // Deathly Mansion, Wilderness theme
-		279, // Hosidius
-		286, // Festive (Cosy cabin theme)
-		307, // Canifis
-		308  // Civitas
-	);
-
-	// Music volume to restore on the next client tick after muting a house jingle, -1 when nothing is muted
+	// Music volume to restore when the house loading screen closes, -1 when nothing is muted
 	private int pohJingleRestoreVolume = -1;
-	private boolean pohJingleWasPlaying;
 
 	@Provides
 	AnnoyanceMuteConfig provideConfig(ConfigManager configManager)
@@ -227,7 +211,6 @@ public class AnnoyanceMutePlugin extends Plugin
 		isInPoh = false;
 		soundEffects.clear();
 		soundEffectsById.clear();
-		pohJingleWasPlaying = false;
 		clientThread.invoke(this::restoreAmbientSoundRandomSounds);
 		clientThread.invoke(this::restorePohJingleVolume);
 		reloadScene();
@@ -378,42 +361,24 @@ public class AnnoyanceMutePlugin extends Plugin
 		}
 	}
 
+	// The house entrance jingle plays while the house loading screen is open. Music volume 0 stops it, and the
+	// volume is restored once the loading screen closes so the house music plays as normal
 	@Subscribe
-	public void onClientTick(ClientTick e)
+	public void onWidgetLoaded(WidgetLoaded event)
 	{
-		boolean playing = config.mutePohJingle() && isPohJinglePlaying();
-
-		// Volume 0 stops the jingle straight away. Restoring one client tick later lets the house music,
-		// which is requested a little after the jingle starts, play as normal
-		if (pohJingleRestoreVolume >= 0)
-		{
-			restorePohJingleVolume();
-		}
-		// Only when the jingle first starts, so a jingle that keeps playing never toggles the volume every tick
-		else if (playing && !pohJingleWasPlaying)
+		if (event.getGroupId() == InterfaceID.POH_LOADING && config.mutePohJingle())
 		{
 			mutePohJingle();
 		}
-
-		pohJingleWasPlaying = playing;
 	}
 
-	private boolean isPohJinglePlaying()
+	@Subscribe
+	public void onWidgetClosed(WidgetClosed event)
 	{
-		List<MidiRequest> requests = client.getActiveMidiRequests();
-		if (requests == null)
+		if (event.getGroupId() == InterfaceID.POH_LOADING && event.isUnload())
 		{
-			return false;
+			restorePohJingleVolume();
 		}
-
-		for (MidiRequest request : requests)
-		{
-			if (request.isJingle() && POH_ENTRANCE_JINGLES.contains(request.getArchiveId()))
-			{
-				return true;
-			}
-		}
-		return false;
 	}
 
 	private void mutePohJingle()
