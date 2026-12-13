@@ -1294,7 +1294,7 @@ public class AnnoyanceMutePlugin extends Plugin
 		migrateMuteAll("muteWoodcutting", "muteWoodcuttingMode");
 		migrateMuteAll("muteFishing", "muteFishingMode");
 		migrateMuteAll("muteFletching", "muteFletchingMode");
-		migrateMuteAllSplit("muteIceSpells", "muteIceSpellsImpact", "muteIceSpellsCast");
+		migrateSplit("muteIceSpells", "muteIceSpellsImpact", "muteIceSpellsCast");
 	}
 
 	// Teleport used to be two checkboxes, "Teleport" and "Teleport (only others)", it is now a single Off / Only Others / All option
@@ -1384,32 +1384,21 @@ public class AnnoyanceMutePlugin extends Plugin
 
 	}
 
-	// Ice Spells used to be a plain checkbox under the same key, enabled meant mute both cast and impact sounds
-	// It is now split into Ice Spells Impact and Ice Spells Cast as two booleans for customization combinations
-	private void migrateMuteAllSplit(String oldKey, String... newKeys)
+	// One setting was split into several, each muting part of what the old one muted. Each new setting takes the
+	// old value, or keeps its default if the old one was never changed
+	private void migrateSplit(String oldKey, String... newKeys)
 	{
 		String value = configManager.getConfiguration(CONFIG_GROUP, oldKey);
-		if (value == null || newKeys == null || newKeys.length == 0)
+		if (value == null)
 		{
 			return;
 		}
-		if ("true".equals(value))
-		{
-			for (String newKey : newKeys)
-			{
-				configManager.setConfiguration(CONFIG_GROUP, newKey, true);
-			}
-		}
-		else if ("false".equals(value))
-		{
-			for (String newKey : newKeys)
-			{
-				configManager.setConfiguration(CONFIG_GROUP, newKey, false);
-			}
-		}
 
+		for (String newKey : newKeys)
+		{
+			configManager.setConfiguration(CONFIG_GROUP, newKey, value);
+		}
 		configManager.unsetConfiguration(CONFIG_GROUP, oldKey);
-
 	}
 
 	private void migrateRegionalAmbientSounds()

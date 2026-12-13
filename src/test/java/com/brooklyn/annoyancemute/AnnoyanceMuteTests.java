@@ -683,4 +683,26 @@ public class AnnoyanceMuteTests
 		verify(configManager, never()).unsetConfiguration(any(), eq("muteMining"));
 		verify(configManager, never()).unsetConfiguration(any(), eq("muteWoodcutting"));
 	}
+
+	@Test
+	public void migrateSplitCopiesOldValueToEveryNewSetting()
+	{
+		legacyConfig("muteIceSpells", "true");
+
+		plugin.migrate();
+
+		verify(configManager).setConfiguration("annoyancemute", "muteIceSpellsImpact", "true");
+		verify(configManager).setConfiguration("annoyancemute", "muteIceSpellsCast", "true");
+		verify(configManager).unsetConfiguration("annoyancemute", "muteIceSpells");
+	}
+
+	@Test
+	public void migrateSplitKeepsDefaultsWithoutOldValue()
+	{
+		plugin.migrate();
+
+		verify(configManager, never()).setConfiguration(any(), eq("muteIceSpellsImpact"), anyString());
+		verify(configManager, never()).setConfiguration(any(), eq("muteIceSpellsCast"), anyString());
+		verify(configManager, never()).unsetConfiguration(any(), eq("muteIceSpells"));
+	}
 }

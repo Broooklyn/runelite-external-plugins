@@ -88,7 +88,7 @@ public final class SoundEffectID
 	protected final static int ICE_BURST_LAND = net.runelite.api.gameval.SoundEffectID.ICE_BURST_IMPACT;
 	protected final static int ICE_RUSH_LAND = net.runelite.api.gameval.SoundEffectID.ICE_RUSH_IMPACT;
 
-	//Ice Spells Cast
+	// Ice Spells Cast
 	protected final static int ICE_SPELL_CAST = net.runelite.api.gameval.SoundEffectID.ICE_CAST;
 
 	// Sire
