@@ -289,14 +289,28 @@ public class AnnoyanceMutePlugin extends Plugin
 		if (hasNoAmbientMutes())
 			return;
 
-		// some ambient sounds are created as -1 with no random sounds, just remove them imo.
-		int soundId = created.getSoundEffectId();
-		int[] randomSounds = getRandomSounds(created);
-		boolean empty = randomSounds == null || randomSounds.length == 0;
-		if ((soundId == -1 && empty) || ambientSoundsToMuteById.containsKey(soundId))
+		// Only take out the effect that was just created. Rebuilding the list from soundsToKeep here would drop
+		// every effect created since that list was made, e.g. the ornate pool fountain when the house portal loads.
+		if (shouldMuteAmbientSoundEffect(created))
 		{
-			restoreSoundsToKeep();
+			removeAmbientSoundEffect(worldView.getAmbientSoundEffects(), created);
 		}
+	}
+
+	// The game's deque can only be cleared and appended to, so put back everything except the removed effect
+	private static void removeAmbientSoundEffect(Deque<net.runelite.api.AmbientSoundEffect> ambientSoundEffects,
+		net.runelite.api.AmbientSoundEffect toRemove)
+	{
+		List<net.runelite.api.AmbientSoundEffect> remaining = new ArrayList<>();
+		for (net.runelite.api.AmbientSoundEffect ambientSoundEffect : ambientSoundEffects)
+		{
+			if (ambientSoundEffect != toRemove)
+			{
+				remaining.add(ambientSoundEffect);
+			}
+		}
+		ambientSoundEffects.clear();
+		remaining.forEach(ambientSoundEffects::addLast);
 	}
 
 	// In some areas the server sets a single ambient sound (client.getAmbientSound()) with its own random sounds
@@ -479,39 +493,7 @@ public class AnnoyanceMutePlugin extends Plugin
 
 		for (net.runelite.api.AmbientSoundEffect ambientSoundEffect : ambientSoundEffects)
 		{
-			List<AmbientSoundEffect> mutedAmbientsSameID = ambientSoundsToMuteById
-				.getOrDefault(ambientSoundEffect.getSoundEffectId(), Collections.emptyList());
-			boolean muteSound = false;
-			for (int i = 0; i < mutedAmbientsSameID.size() && !muteSound; i++)
-			{
-				int[] randomSounds = getRandomSounds(ambientSoundEffect);
-				int[] randomSoundsToMatch = mutedAmbientsSameID.get(i).getRandomSoundEffects();
-
-				// mute if id is the same and there are no random sounds
-				if (randomSoundsToMatch.length == 0)
-				{
-					muteSound = true;
-				}
-
-				// mute only if the random sounds are similar to a selection
-				if (randomSounds != null && randomSoundsToMatch.length != 0 && arraysLikeEnough(randomSounds, randomSoundsToMatch))
-				{
-					muteSound = true;
-				}
-
-				// if ambient sound is configured with a regionid
-				int regionId = mutedAmbientsSameID.get(i).getRegionId();
-				if (muteSound && regionId != -1)
-				{
-					// if current player region is not the same location as the defined regionid, don't mute the sound
-					if (currentPlayerRegionId != regionId)
-					{
-						muteSound = false;
-						break;
-					}
-				}
-			}
-			if (!muteSound)
+			if (!shouldMuteAmbientSoundEffect(ambientSoundEffect))
 			{
 				// keep the effect, but take the "Muted Sounds" ids out of its random sounds
 				removeSelectedSounds(ambientSoundEffect.getRandomSound());
@@ -519,14 +501,52 @@ public class AnnoyanceMutePlugin extends Plugin
 			}
 		}
 
+		restoreSoundsToKeep();
+	}
+
+	private boolean shouldMuteAmbientSoundEffect(net.runelite.api.AmbientSoundEffect ambientSoundEffect)
+	{
+		int[] randomSounds = getRandomSounds(ambientSoundEffect);
+
 		// ambient sounds with a -1 soundid with no other sounds with them can just be removed, it's probably a magic tree.
-		if (config.muteMagicTrees())
+		if (config.muteMagicTrees() && ambientSoundEffect.getSoundEffectId() == -1
+			&& (randomSounds == null || randomSounds.length == 0))
 		{
-			soundsToKeep.removeIf(s -> s.getSoundEffectId() == -1
-				&& (getRandomSounds(s) == null || getRandomSounds(s).length == 0));
+			return true;
 		}
 
-		restoreSoundsToKeep();
+		List<AmbientSoundEffect> mutedAmbientsSameID = ambientSoundsToMuteById
+			.getOrDefault(ambientSoundEffect.getSoundEffectId(), Collections.emptyList());
+		boolean muteSound = false;
+		for (int i = 0; i < mutedAmbientsSameID.size() && !muteSound; i++)
+		{
+			int[] randomSoundsToMatch = mutedAmbientsSameID.get(i).getRandomSoundEffects();
+
+			// mute if id is the same and there are no random sounds
+			if (randomSoundsToMatch.length == 0)
+			{
+				muteSound = true;
+			}
+
+			// mute only if the random sounds are similar to a selection
+			if (randomSounds != null && randomSoundsToMatch.length != 0 && arraysLikeEnough(randomSounds, randomSoundsToMatch))
+			{
+				muteSound = true;
+			}
+
+			// if ambient sound is configured with a regionid
+			int regionId = mutedAmbientsSameID.get(i).getRegionId();
+			if (muteSound && regionId != -1)
+			{
+				// if current player region is not the same location as the defined regionid, don't mute the sound
+				if (currentPlayerRegionId != regionId)
+				{
+					muteSound = false;
+					break;
+				}
+			}
+		}
+		return muteSound;
 	}
 
 	// Take the sounds listed in the "Muted Sounds" config out of the ambient sound the server set.
@@ -675,10 +695,14 @@ public class AnnoyanceMutePlugin extends Plugin
 		{
 			addGeneric(SoundEffectID.CANNON_SPIN, SoundEffectID.SHATTERED_CANNON_SPIN);
 		}
-		if (config.muteIceSpells())
+		if (config.muteIceSpellsImpact())
 		{
-			addGeneric(SoundEffectID.ICE_BARRAGE_CAST, SoundEffectID.ICE_BLITZ_CAST, SoundEffectID.ICE_BURST_CAST,
-				SoundEffectID.ICE_SPELL_LAND, SoundEffectID.ICE_RUSH_CAST);
+			addGeneric(SoundEffectID.ICE_BARRAGE_LAND, SoundEffectID.ICE_BLITZ_LAND,
+				SoundEffectID.ICE_BURST_LAND, SoundEffectID.ICE_RUSH_LAND);
+		}
+		if (config.muteIceSpellsCast())
+		{
+			addGeneric(SoundEffectID.ICE_SPELL_CAST);
 		}
 		if (config.muteThralls())
 		{
@@ -1367,6 +1391,7 @@ public class AnnoyanceMutePlugin extends Plugin
 		migrateMuteAll("muteWoodcutting", "muteWoodcuttingMode");
 		migrateMuteAll("muteFishing", "muteFishingMode");
 		migrateMuteAll("muteFletching", "muteFletchingMode");
+		migrateSplit("muteIceSpells", "muteIceSpellsImpact", "muteIceSpellsCast");
 	}
 
 	// Teleport used to be two checkboxes, "Teleport" and "Teleport (only others)", it is now a single Off / Only Others / All option
@@ -1454,6 +1479,23 @@ public class AnnoyanceMutePlugin extends Plugin
 
 		configManager.unsetConfiguration(CONFIG_GROUP, oldKey);
 
+	}
+
+	// One setting was split into several, each muting part of what the old one muted. Each new setting takes the
+	// old value, or keeps its default if the old one was never changed
+	private void migrateSplit(String oldKey, String... newKeys)
+	{
+		String value = configManager.getConfiguration(CONFIG_GROUP, oldKey);
+		if (value == null)
+		{
+			return;
+		}
+
+		for (String newKey : newKeys)
+		{
+			configManager.setConfiguration(CONFIG_GROUP, newKey, value);
+		}
+		configManager.unsetConfiguration(CONFIG_GROUP, oldKey);
 	}
 
 	private void migrateRegionalAmbientSounds()
