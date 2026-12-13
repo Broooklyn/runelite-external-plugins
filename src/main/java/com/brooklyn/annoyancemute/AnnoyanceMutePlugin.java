@@ -601,7 +601,7 @@ public class AnnoyanceMutePlugin extends Plugin
 		if (config.muteIceSpellsImpact())
 		{
 			addGeneric(SoundEffectID.ICE_BARRAGE_LAND, SoundEffectID.ICE_BLITZ_LAND,
-					SoundEffectID.ICE_BURST_LAND, SoundEffectID.ICE_RUSH_LAND);
+				SoundEffectID.ICE_BURST_LAND, SoundEffectID.ICE_RUSH_LAND);
 		}
 		if (config.muteIceSpellsCast())
 		{
