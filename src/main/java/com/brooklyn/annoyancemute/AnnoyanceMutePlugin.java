@@ -63,12 +63,15 @@ import net.runelite.api.events.AmbientSoundEffectCreated;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.gameval.AmbientSoundID;
 import net.runelite.api.gameval.AnimationID;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.events.AreaSoundEffectPlayed;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.SoundEffectPlayed;
+import net.runelite.api.events.WidgetClosed;
+import net.runelite.api.events.WidgetLoaded;
 import static net.runelite.api.gameval.AnimationID.DREAM_PLAYER_HUMIDIFY_SPELL;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -185,6 +188,9 @@ public class AnnoyanceMutePlugin extends Plugin
 
 	int currentPlayerRegionId = -1;
 
+	// Music volume to restore when the house loading screen closes, -1 when nothing is muted
+	private int pohJingleRestoreVolume = -1;
+
 	@Provides
 	AnnoyanceMuteConfig provideConfig(ConfigManager configManager)
 	{
@@ -206,6 +212,7 @@ public class AnnoyanceMutePlugin extends Plugin
 		soundEffects.clear();
 		soundEffectsById.clear();
 		clientThread.invoke(this::restoreAmbientSoundRandomSounds);
+		clientThread.invoke(this::restorePohJingleVolume);
 		reloadScene();
 	}
 
@@ -313,6 +320,11 @@ public class AnnoyanceMutePlugin extends Plugin
 	{
 		GameState gameState = gameStateChanged.getGameState();
 
+		if (gameState == GameState.LOGIN_SCREEN)
+		{
+			restorePohJingleVolume();
+		}
+
 		// the scene is rebuilt on LOADING and the house objects spawn again if we are still in one
 		if (gameState == GameState.LOADING)
 		{
@@ -347,6 +359,56 @@ public class AnnoyanceMutePlugin extends Plugin
 				muteAmbientSounds();
 			}
 		}
+	}
+
+	// The house entrance jingle plays while the house loading screen is open. Music volume 0 stops it, and the
+	// volume is restored once the loading screen closes so the house music plays as normal
+	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded event)
+	{
+		if (event.getGroupId() == InterfaceID.POH_LOADING && config.mutePohJingle())
+		{
+			mutePohJingle();
+		}
+	}
+
+	@Subscribe
+	public void onWidgetClosed(WidgetClosed event)
+	{
+		if (event.getGroupId() == InterfaceID.POH_LOADING && event.isUnload())
+		{
+			restorePohJingleVolume();
+		}
+	}
+
+	private void mutePohJingle()
+	{
+		// The Basic Wood jingle also plays in a cutscene in Daddy's Home, leave that one alone
+		if (client.getVarbitValue(VarbitID.CUTSCENE_STATUS) == 1)
+		{
+			return;
+		}
+
+		// getMusicVolume returns the music volume setting, which setMusicVolume does not change
+		int volume = client.getMusicVolume();
+		if (volume <= 0)
+		{
+			return;
+		}
+
+		pohJingleRestoreVolume = volume;
+		client.setMusicVolume(0);
+	}
+
+	private void restorePohJingleVolume()
+	{
+		if (pohJingleRestoreVolume < 0)
+		{
+			return;
+		}
+
+		client.setMusicVolume(pohJingleRestoreVolume);
+		pohJingleRestoreVolume = -1;
 	}
 
 	@Subscribe
